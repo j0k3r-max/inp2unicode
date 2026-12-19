@@ -1,0 +1,3 @@
+* text=auto eol=lf
+*.inp binary
+*.B01 binary

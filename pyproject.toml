@@ -1,0 +1,27 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "inp2unicode"
+version = "0.1.0"
+description = "Convert InPage 2.x / 2009 (.inp) documents to Unicode Kashmiri and Urdu text"
+readme = "README.md"
+requires-python = ">=3.9"
+dependencies = ["olefile>=0.46"]
+
+[project.optional-dependencies]
+write = ["pywin32>=306; sys_platform == 'win32'"]
+dev = ["pytest>=7"]
+
+[project.scripts]
+inp2unicode = "inp2unicode.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+inp2unicode = ["data/*.json", "data/*.inp"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
