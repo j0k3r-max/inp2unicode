@@ -1,21 +1,38 @@
 [build-system]
-requires = ["setuptools>=68"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "inp2unicode"
-version = "0.1.0"
+dynamic = ["version"]
 description = "Convert InPage 2.x / 2009 (.inp) documents to Unicode Kashmiri and Urdu text"
 readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
 requires-python = ">=3.9"
+authors = [{ name = "Uzair Nazir" }]
+keywords = ["inpage", "kashmiri", "urdu", "unicode", "converter"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Environment :: Console",
+    "Natural Language :: Urdu",
+    "Programming Language :: Python :: 3",
+    "Topic :: Text Processing :: Linguistic",
+]
 dependencies = ["olefile>=0.46"]
 
 [project.optional-dependencies]
 write = ["pywin32>=306; sys_platform == 'win32'"]
 dev = ["pytest>=7"]
 
+[project.urls]
+Repository = "https://github.com/j0k3r-max/inp2unicode"
+
 [project.scripts]
 inp2unicode = "inp2unicode.cli:main"
+
+[tool.setuptools.dynamic]
+version = { attr = "inp2unicode.__version__" }
 
 [tool.setuptools.packages.find]
 where = ["src"]

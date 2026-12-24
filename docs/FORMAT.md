@@ -18,6 +18,9 @@ Text is stored as runs of paragraphs:
 ...
 ```
 
+Some documents (the Radio Kashmir drama script, for one) put a 5-byte marker between
+paragraphs: `00 00 00 00` followed by `00` or `01`. It is skipped; its meaning is unknown.
+
 The reader scans the stream for runs of at least two such paragraphs whose bytes are all
 valid text (below), which separates real text from the binary data around it. If a document
 has only one paragraph, single paragraphs with at least two Urdu characters are accepted.
@@ -36,6 +39,8 @@ Special rules:
 - **Digits** (`D0`–`D9`, `۰`–`۹`) are stored in visual order, so each run is reversed.
 - **`ے` inside a word**: InPage draws `ے` (code `A5`) as `ی` when a letter follows it, so it is
   converted to `ی`.
+- **Vowel sign after a space**: typists do this to place the sign better in print. It is put back
+  on its letter: `دو ٚن` → `دوٚن`, `نہ ٕبلکہِ` → `نہٕ بلکہِ`. After a digit or tab it is left as typed.
 - **Wavy hamza** (`3E`) after alef is the Kashmiri letter `ٲ`.
 
 ## The code table
@@ -57,20 +62,29 @@ Kashmiri-specific codes found:
 | `BE` | `ٗ` | `صوٗفی` |
 | `3F` | `ٟ` | `سٟتۍ` |
 | `2F` | `ۍ` | `زبأنۍ` |
-| `2E` | `وٚ` (used for `ۄ`) | `گوٚو` |
-| `2C` | `ٮ۪` (used for `ؠ`) | `لل دٮ۪د` |
-| `DF` | `،` | |
+| `2E` | `ۄ` | `گۄو` |
+| `2C` | `ؠ` | `لل دؠد` |
+| `DF` | `/` (the comma `،` is `ED`) | |
+| `EA` | `؛` | |
+| `F3` | `۔` full stop | |
+| `F1` | `؍` after list numbers | `1؍` |
+| `F2` | `؎` before verse, after footnote numbers | |
+| `F7` | U+0601, year sign under the digits (typed after the year, moved before it) | |
+| `F8` | `ؐ` | `النبیؐ` |
+| `FE`, `FD` | `’`, `‘` (opening, closing, in the shapes InPage prints) | `’’من کی بات‘‘` |
 
-Still unidentified (shown as `�`): `DA`, `CF`, `F2`, `F7`, `EA`, `40`, `BF`, `B1`, `C9`,
+`DA` = `!`, `CF` = `ؔ` (name sign) and `B7` = `ئ` were read off a printed PDF of the drama script.
+
+Still unidentified (shown as `�`): `40`, `BF`, `B1`, `C9`,
 `CA`, `FC` and a few others, mostly in Arabic text.
 
 ## Checks
 
 | Document | Characters | Unidentified | Decoded-PDF lines matching (median) |
 |---|---|---|---|
-| Anhaar, Akhtar Mohi-ud-Din special issue | 220,778 | 164 (0.07%) | 91.8% |
-| Syllabus of M.A. Kashmiri | 28,475 | 2 | 92.9% |
-| Radio Kashmir, Mann Ki Baat script, 28 Dec 2025 | 19,337 | 1 (code `EA`) | no PDF |
+| Anhaar, Akhtar Mohi-ud-Din special issue | 218,726 | 1 | 91.8% |
+| Syllabus of M.A. Kashmiri | 27,334 | 0 | 92.9% |
+| Radio Kashmir, Mann Ki Baat script, 28 Dec 2025 | 19,139 | 0 | read against the print |
 
 The match figure is limited by the PDF decoder's own errors (about 7–8%), not by the
 converter: every mismatch inspected was a decoder error.

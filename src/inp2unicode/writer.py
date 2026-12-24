@@ -16,6 +16,7 @@ text, and InPage closes when opening such a patched file.
 Creating the OLE file needs pywin32 (Windows only).
 """
 import os
+import re
 import struct
 import unicodedata
 from importlib import resources
@@ -27,14 +28,14 @@ from .reader import STREAM, load_table
 # Characters with no single InPage code, written as code sequences.
 DECOMP = {'ٲ': [0x81, 0x3E], 'ۍ': [0x2F], 'آ': [0x81, 0xB3], 'ؤ': [0xA2, 0x3C], 'ئ': [0xA4, 0x3C],
           'ۂ': [0xA6, 0x3C], 'ۓ': [0xA5, 0x3C], 'أ': [0x81, 0x3E], 'ي': [0xA4], 'ك': [0x9C], 'ه': [0xA6],
-          'ؠ': [0x2C], 'ۄ': [0x2E],          # InPage shows these as ٮ۪ and وٚ
+          'ؠ': [0x2C], 'ۄ': [0x2E],          # yeh and waw with a ring
           'ٮ': [0xA4], '۪': [], '\u200c': [], '\u200d': []}
 
 
 def reverse_table(table=None):
     rev = {}
     for code, ch in (table or load_table()).items():
-        if len(ch) == 1 and ch not in rev and code != 0xF1:   # F3 is the main full stop
+        if len(ch) == 1 and ch not in rev:
             rev[ch] = code
     rev[' '] = 0x20
     return rev
@@ -81,11 +82,10 @@ def encode_paragraph(text, rev, dropped):
     Characters with no InPage code are counted in ``dropped`` and left out."""
     out = bytearray()
     text = unicodedata.normalize('NFC', text)
+    text = re.sub('(\u0601)([۰-۹]+)', r'\2\1', text)      # InPage has the year sign after the year
     i = 0
     while i < len(text):
         ch = text[i]
-        if text.startswith('وٚ', i):
-            out += bytes([4, 0x2E]); i += 2; continue
         if text.startswith('ٮ۪', i):
             out += bytes([4, 0x2C]); i += 2; continue
         if ch.isascii() and not ch.isalnum() and ch != '\t' and _english_context(text, i):
@@ -144,7 +144,7 @@ def _write_ole(streams, out):
         from win32com import storagecon
     except ImportError as e:
         raise RuntimeError('writing .inp files needs pywin32 (Windows): pip install "inp2unicode[write]"') from e
-    if os.path.exists(out):
+    if os.path.exists(out):                  # write() has checked that this is wanted
         os.remove(out)
     flags = storagecon.STGM_CREATE | storagecon.STGM_SHARE_EXCLUSIVE
     stg = pythoncom.StgCreateDocfile(os.path.abspath(out), flags | storagecon.STGM_READWRITE, 0)
@@ -158,8 +158,13 @@ def _write_ole(streams, out):
     del stg
 
 
-def write(paragraphs, out, template=None):
-    """Write the paragraphs (list of str) to a new .inp file. Returns {char: count} of dropped characters."""
+def write(paragraphs, out, template=None, overwrite=False):
+    """Write the paragraphs (list of str) to a new .inp file. Returns {char: count} of dropped characters.
+
+    An existing file is only replaced with ``overwrite=True``.
+    """
+    if os.path.exists(out) and not overwrite:
+        raise FileExistsError('%s already exists' % out)
     if template is None:
         template = resources.files(__package__).joinpath('data', 'template.inp')
     with resources.as_file(template) if not isinstance(template, (str, os.PathLike)) else _nullctx(template) as tpl:

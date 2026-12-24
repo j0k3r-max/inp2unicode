@@ -20,6 +20,27 @@ def _inputs(paths):
             yield p
 
 
+def _hex_code(s):
+    try:
+        code = int(s, 16)
+    except ValueError:
+        code = -1
+    if not 0 <= code <= 0xFF:
+        raise argparse.ArgumentTypeError('%r is not a hex code like DA' % s)
+    return code
+
+
+def _free_name(path, used):
+    """path, or path with _2, _3 ... added if this run has already written a file there."""
+    stem, ext = os.path.splitext(path)
+    n, out = 1, path
+    while os.path.normcase(os.path.abspath(out)) in used:
+        n += 1
+        out = '%s_%d%s' % (stem, n, ext)
+    used.add(os.path.normcase(os.path.abspath(out)))
+    return out
+
+
 def cmd_convert(a):
     table = load_table(a.table)
     files = list(_inputs(a.inputs))
@@ -29,12 +50,16 @@ def cmd_convert(a):
     if a.output and len(files) > 1:
         print('-o works with one input; use --out-dir for several', file=sys.stderr)
         return 2
-    failed = 0
+    failed, used = 0, set()
     for f in files:
         try:
             paras = convert(f, table, a.unknown)
         except Exception as e:                      # keep going through a batch
             print('FAILED %s: %s' % (f, e), file=sys.stderr)
+            failed += 1
+            continue
+        if not any(p.strip() for p in paras):
+            print('FAILED %s: no text found' % f, file=sys.stderr)
             failed += 1
             continue
         text = '\n'.join(paras) + '\n'
@@ -46,6 +71,7 @@ def cmd_convert(a):
         else:
             base = os.path.basename(f) + '.txt' if f.lower().endswith('.b01') else os.path.splitext(os.path.basename(f))[0] + '.txt'
             out = os.path.join(a.out_dir or os.path.dirname(os.path.abspath(f)), base)
+            out = _free_name(out, used)       # same file name in two folders
         os.makedirs(os.path.dirname(os.path.abspath(out)), exist_ok=True)
         with open(out, 'w', encoding='utf-8-sig' if a.bom else 'utf-8', newline='\n') as fh:
             fh.write(text)
@@ -65,8 +91,7 @@ def cmd_codes(a):
 
 
 def cmd_context(a):
-    codes = [int(c, 16) for c in a.codes]
-    for code, snippets in contexts(a.input, codes, load_table(a.table), a.n).items():
+    for code, snippets in contexts(a.input, a.codes, load_table(a.table), a.n).items():
         print('== %02X (%d shown)' % (code, len(snippets)))
         for s in snippets:
             print('   ' + s)
@@ -79,7 +104,10 @@ def cmd_write(a):
         paras = [l.rstrip('\r\n') for l in f if l.strip()]
     if a.max_paras:
         paras = paras[:a.max_paras]
-    dropped = write(paras, a.output, a.template)
+    if os.path.exists(a.output) and not a.force:
+        print('%s already exists; use --force to replace it' % a.output, file=sys.stderr)
+        return 1
+    dropped = write(paras, a.output, a.template, overwrite=a.force)
     print('wrote %s (%d paragraphs)' % (a.output, len(paras)), file=sys.stderr)
     if dropped:
         print('characters with no InPage code (left out): %s' % ', '.join(
@@ -116,7 +144,7 @@ def main(argv=None):
 
     x = sub.add_parser('context', help='show codes in context, to identify unknown ones')
     x.add_argument('input')
-    x.add_argument('codes', nargs='+', help='hex codes, e.g. DA CF')
+    x.add_argument('codes', nargs='+', type=_hex_code, help='hex codes, e.g. DA CF')
     x.add_argument('-n', type=int, default=5, help='snippets per code')
     x.add_argument('--table')
     x.set_defaults(func=cmd_context)
@@ -125,7 +153,8 @@ def main(argv=None):
     w.add_argument('text', help='UTF-8 text file, one paragraph per line')
     w.add_argument('output', help='the .inp file to create')
     w.add_argument('--template', help='InPage-made single-paragraph template (default: bundled)')
-    w.add_argument('--max-paras', type=int)
+    w.add_argument('--max-paras', type=int, help='write only the first N paragraphs')
+    w.add_argument('-f', '--force', action='store_true', help='replace the output file if it exists')
     w.set_defaults(func=cmd_write)
 
     if argv and argv[0] not in sub.choices and not argv[0].startswith('-'):
@@ -134,7 +163,11 @@ def main(argv=None):
     if not a.cmd:
         p.print_help()
         return 0
-    return a.func(a)
+    try:
+        return a.func(a)
+    except (OSError, ValueError, RuntimeError) as e:
+        print('error: %s' % e, file=sys.stderr)
+        return 1
 
 
 if __name__ == '__main__':

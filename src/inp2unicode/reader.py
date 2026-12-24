@@ -5,7 +5,8 @@ File format (as found):
 * An .inp file is an OLE container (the old Microsoft Office file format) with a stream
   called ``InPage100``.
 * Text is stored as paragraphs: a 4-byte little-endian length, then that many bytes,
-  the last one being ``0x0D``.
+  the last one being ``0x0D``. Some documents put a 5-byte marker between paragraphs:
+  four zero bytes and then ``00`` or ``01``.
 * Inside a paragraph, ``0x04 XX`` is an Urdu/Kashmiri character with InPage code ``XX``;
   printable ASCII is English; ``0x09`` is a tab and ``0x0B`` a line break.
 * Runs of Urdu digits are stored in reverse (visual) order.
@@ -26,6 +27,8 @@ UNKNOWN_MODES = ('replace', 'drop', 'hex')
 DIGITS = set(range(0xD0, 0xDA))      # Urdu digits ۰..۹
 YEH_BARREE = 0xA5                    # ے
 WAVY_HAMZA = 0x3E                    # after alef: Kashmiri ٲ
+YEAR_SIGN = 0xF7
+SEPARATORS = (b'\0\0\0\0\0', b'\0\0\0\0\1')   # optional marker between two paragraphs
 
 
 def load_table(path=None):
@@ -63,17 +66,21 @@ def _valid_body(b):
 
 def _chain_at(s, p):
     """The run of valid paragraphs starting at byte p, and where it ends."""
-    n, out = len(s), []
+    n, out, end = len(s), [], p
     while p + 4 <= n:
+        if any(out) and s[p:p + 5] in SEPARATORS:    # not after a leading empty placeholder
+            p += 5
+            if p + 4 > n:
+                break
         L = struct.unpack_from('<I', s, p)[0]
-        if not (1 <= L <= 20000) or p + 4 + L > n or s[p + 4 + L - 1] != 0x0D:
+        if L < 1 or p + 4 + L > n or s[p + 4 + L - 1] != 0x0D:
             break
         body = s[p + 4:p + 4 + L - 1]
         if not _valid_body(body):
             break
         out.append(body)
-        p += 4 + L
-    return out, p
+        p = end = p + 4 + L
+    return out, end
 
 
 def _scan(s, accept):
@@ -128,6 +135,42 @@ def _unknown(code, mode):
     return '\ufffd'
 
 
+_MARKS = '\u064b-\u065f\u0670'
+_LOOSE = re.compile('([^\\W\\d_][%s]*) +([%s])(?=((?:[^\\W\\d_][%s]*)*))' % (_MARKS, _MARKS, _MARKS))
+
+
+def attach_loose_marks(text):
+    """Put a vowel sign typed after a space back on its letter.
+
+    Typists put a space before a sign to place it better in print. Two cases:
+    the sign is inside a word (``دو ٚن`` -> ``دوٚن``) or belongs to the end of the word
+    before it (``نہ ٕبلکہِ`` -> ``نہٕ بلکہِ``). Signs after digits, tabs or punctuation stay.
+    """
+    out, pos = [], 0
+    for m in _LOOSE.finditer(text):
+        if m.start() < pos:
+            continue
+        letter, mark, after = m.groups()
+        before = re.search('(?:[^\\W\\d_][%s]*)*$' % _MARKS, text[max(0, m.end(1) - 60):m.end(1)]).group()
+        end = m.end()
+        out.append(text[pos:m.end(1)])
+        first = re.match('.[%s]*' % _MARKS, after)
+        if mark in letter or (first and mark in first.group()):      # same sign typed twice
+            out.append(' ' if after else '')
+        elif not after:
+            out.append(mark)
+        elif mark in 'ِٕ' and before != 'ا' and after != 'ہ' or letter[0] == 'ے':
+            out.append(mark + ' ')
+        elif mark == 'ٚ' and after[0] == 'و' and not re.search('[^ۍے]و$', before):
+            out.append('و' + mark)                                    # و ٚونُس is ووٚنُس
+            end += 1
+        else:
+            out.append(mark)
+        pos = end
+    out.append(text[pos:])
+    return ''.join(out)
+
+
 def convert_paragraph(body, table, unknown='replace'):
     """One paragraph's bytes -> Unicode text (NFC)."""
     if unknown not in UNKNOWN_MODES:
@@ -140,6 +183,12 @@ def convert_paragraph(body, table, unknown='replace'):
             while j < len(toks) and toks[j][0] == 'u' and toks[j][1] in DIGITS:
                 j += 1
             toks[i:j] = toks[i:j][::-1]
+            m = j                              # year sign: typed after the year, Unicode puts it before
+            while m < len(toks) and toks[m] in (('u', 0x20), ('a', ' ')):
+                m += 1
+            if m < len(toks) and toks[m] == ('u', YEAR_SIGN):
+                toks.insert(i, toks.pop(m))
+                j += 1
             i = j
         else:
             i += 1
@@ -163,7 +212,7 @@ def convert_paragraph(body, table, unknown='replace'):
             out[-1] = 'ٲ'
             continue
         out.append(ch)
-    return unicodedata.normalize('NFC', ''.join(out))
+    return unicodedata.normalize('NFC', attach_loose_marks(''.join(out)))
 
 
 def convert(path, table=None, unknown='replace'):
