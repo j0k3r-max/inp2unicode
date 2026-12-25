@@ -1,4 +1,4 @@
 """Convert InPage 2.x / 2009 documents (.inp, .B01) to Unicode text."""
-__version__ = '0.2.0'
+__version__ = '0.2.1'
 
 from .reader import convert, convert_paragraph, load_table, paragraphs, read_stream  # noqa: E402,F401

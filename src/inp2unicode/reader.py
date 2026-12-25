@@ -28,6 +28,9 @@ DIGITS = set(range(0xD0, 0xDA))      # Urdu digits ۰..۹
 YEH_BARREE = 0xA5                    # ے
 WAVY_HAMZA = 0x3E                    # after alef: Kashmiri ٲ
 YEAR_SIGN = 0xF7
+HAMZA = 0xA3                         # ء
+WAW = 0xA2                           # و
+HAMZA_ABOVE = 0xBF                   # still unidentified; probably a hamza above a letter
 SEPARATORS = (b'\0\0\0\0\0', b'\0\0\0\0\1')   # optional marker between two paragraphs
 
 
@@ -193,7 +196,11 @@ def convert_paragraph(body, table, unknown='replace'):
         else:
             i += 1
     out = []
+    skip = False
     for k, (kind, v) in enumerate(toks):
+        if skip:
+            skip = False
+            continue
         if kind != 'u':
             out.append(v)
             continue
@@ -207,6 +214,17 @@ def convert_paragraph(body, table, unknown='replace'):
                 nxt = table.get(toks[j][1], '')[:1]
                 if nxt and unicodedata.category(nxt) == 'Lo':
                     ch = 'ی'
+        # ء typed inside a word (a letter follows directly) is drawn joined: ئ, or ؤ with a waw
+        if v == HAMZA and k + 1 < len(toks) and toks[k + 1][0] == 'u':
+            code = toks[k + 1][1]
+            nxt = table.get(code, '')[:1]
+            if code == WAW:
+                ch, skip = 'ؤ', True
+            elif nxt and unicodedata.category(nxt) == 'Lo':
+                ch = 'ئ'
+        # with no letter to sit on it prints nothing
+        if v == HAMZA_ABOVE and v not in table and not ''.join(out).strip():
+            continue
         # wavy hamza after alef is the Kashmiri letter ٲ
         if v == WAVY_HAMZA and out and out[-1] == 'ا':
             out[-1] = 'ٲ'

@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.2.1 (2026-12-25)
+
+Checked against a 170-page print of Urdu and Kashmiri radio dramas.
+
+### Fixed
+- Hamza typed inside a word is written the way it prints: `کوئی` (was `کوءی`), `جاؤں`
+  (was `جاءوں`). At the end of a word it stays `ء`.
+- Codes `04` and `A9` no longer show as `�`: `A9` prints nothing and `04` an empty box.
+  `BF` is left out where there is no letter before it, and is otherwise still unidentified.
+
 ## 0.2.0 (2026-12-24)
 
 Text converted with 0.1.0 should be converted again: several signs were wrong.

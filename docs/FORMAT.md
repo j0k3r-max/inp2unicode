@@ -42,6 +42,9 @@ Special rules:
 - **Vowel sign after a space**: typists do this to place the sign better in print. It is put back
   on its letter: `دو ٚن` → `دوٚن`, `نہ ٕبلکہِ` → `نہٕ بلکہِ`. After a digit or tab it is left as typed.
 - **Wavy hamza** (`3E`) after alef is the Kashmiri letter `ٲ`.
+- **Hamza** (`A3`) with a letter right after it is drawn joined: `ئ`, or `ؤ` together with a
+  following waw. Otherwise it is `ء`.
+- `A9` prints nothing and `04 04` prints an empty box; both are left out of the text.
 
 ## The code table
 

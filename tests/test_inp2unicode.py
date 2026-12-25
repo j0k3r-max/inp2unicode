@@ -44,6 +44,26 @@ def test_yeh_barree_inside_word_becomes_yeh():
     assert convert_paragraph(u(0x9E, 0xA5), TABLE) == 'لے'
 
 
+def test_hamza_inside_word_is_joined():
+    assert convert_paragraph(u(0x9C, 0xA2, 0xA3, 0xA4), TABLE) == 'کوئی'
+    assert convert_paragraph(u(0x87, 0x81, 0xA3, 0xA2, 0xA1), TABLE) == 'جاؤں'
+    assert convert_paragraph(u(0xA6, 0xA2, 0xA3, 0xA5), TABLE) == 'ہوئے'
+
+
+def test_hamza_at_end_of_word_stays():
+    talaba = (0x96, 0x9E, 0x82, 0x81, 0xA3)
+    assert convert_paragraph(u(*talaba), TABLE) == 'طلباء'
+    assert convert_paragraph(u(*talaba, 0x20, 0x9C, 0xA4), TABLE) == 'طلباء کی'
+    assert convert_paragraph(u(*talaba, 0xED), TABLE) == 'طلباء،'
+    assert convert_paragraph(u(*talaba, 0x04, 0x20, 0x9C, 0xA4), TABLE) == 'طلباء کی'
+
+
+def test_codes_that_print_nothing():
+    assert convert_paragraph(u(0x9F, 0xA9, 0xE9), TABLE) == 'م:'
+    assert convert_paragraph(u(0xBF, 0xBF, 0xE8), TABLE) == '☆'
+    assert convert_paragraph(u(0x9F, 0xBF), TABLE) == 'م\ufffd'
+
+
 def test_digit_runs_are_reversed():
     # stored as ۸ ۸ ۹ ۱ (visual order) -> ۱۹۸۸
     assert convert_paragraph(u(0xD8, 0xD8, 0xD9, 0xD1), TABLE) == '۱۹۸۸'
